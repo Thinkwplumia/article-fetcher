@@ -1,0 +1,48 @@
+{
+  "name": "ijiwei-article-fetcher",
+  "productName": "集微文章抓取工具",
+  "version": "1.0.0",
+  "description": "提取集微网(laoyaoba.com)文章标题、正文、图片，按要求排版，一键复制粘贴至 MIS 后台。支持从混合文本中智能识别链接，自动归一化分享链接。",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win"
+  },
+  "keywords": [
+    "laoyaoba",
+    "ijiwei",
+    "article",
+    "scraper"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "com.ijiwei.article.fetcher",
+    "productName": "集微文章抓取工具",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "scraper.js",
+      "format.js",
+      "renderer/**/*",
+      "package.json",
+      "!**/.npmrc",
+      "!README.md",
+      "!dist/**"
+    ],
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.productivity"
+    },
+    "win": {
+      "target": "zip"
+    }
+  }
+}

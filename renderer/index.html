@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>集微文章抓取工具</title>
+<style>
+  :root {
+    --bg: #FAFAF9;
+    --ink: #2D3436;
+    --ink2: #636E72;
+    --line: #E8E8E6;
+    --accent: #00B894;
+    --accent-dark: #009B7C;
+    --err: #D63031;
+    --meta: #999;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 768px; margin: 0 auto; padding: 40px 24px 64px; }
+
+  header { margin-bottom: 28px; }
+  header h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.2px; }
+  header p { margin-top: 8px; font-size: 13.5px; color: var(--ink2); }
+
+  .card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  label { display: block; font-size: 13.5px; font-weight: 500; margin-bottom: 8px; }
+  textarea {
+    width: 100%;
+    min-height: 130px;
+    resize: vertical;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink);
+    outline: none;
+    background: #fff;
+  }
+  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0, 184, 148, 0.12); }
+  textarea::placeholder { color: #b8bfc2; }
+
+  /* 智能识别提示 */
+  .detect { margin-top: 12px; display: none; }
+  .detect.show { display: block; }
+  .detect-head { font-size: 12.5px; color: var(--ink2); margin-bottom: 6px; }
+  .detect-head b { color: var(--accent-dark); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    background: rgba(0, 184, 148, 0.08);
+    border: 1px solid rgba(0, 184, 148, 0.35);
+    color: var(--accent-dark);
+    border-radius: 999px;
+    padding: 2px 10px;
+    word-break: break-all;
+  }
+  .chip.draft { background: rgba(9, 132, 227, 0.08); border-color: rgba(9, 132, 227, 0.4); color: #0984e3; }
+
+  .actions { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+  button { cursor: pointer; font-size: 14px; border-radius: 8px; padding: 9px 22px; border: 1px solid transparent; transition: all .15s ease; }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; font-weight: 600; }
+  .btn-primary:not(:disabled):hover { background: var(--accent-dark); }
+  .btn-outline { background: transparent; border-color: var(--line); color: var(--ink2); }
+  .btn-outline:hover { border-color: #cfd4d5; }
+  .btn-copy { background: transparent; border-color: var(--accent); color: var(--accent); font-size: 13px; padding: 6px 16px; }
+  .btn-copy:hover { background: rgba(0, 184, 148, 0.06); }
+  .btn-copy.copied { border-color: var(--accent-dark); color: var(--accent-dark); }
+
+  .spin {
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid #fff; border-top-color: transparent;
+    border-radius: 50%; vertical-align: -2px; margin-right: 7px;
+    animation: r 0.7s linear infinite;
+  }
+  @keyframes r { to { transform: rotate(360deg); } }
+
+  /* 抓取进度 */
+  .progress { margin-top: 16px; display: none; }
+  .progress.show { display: block; }
+  .prow { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 4px 0; color: var(--ink2); }
+  .prow .mono { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; }
+  .prow .st-wait { color: #b2b8ba; }
+  .prow .st-run { color: #0984e3; }
+  .prow .st-ok { color: var(--accent-dark); }
+  .prow .st-fail { color: var(--err); }
+  .prow .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* 错误卡片 */
+  .card.err { border-color: var(--err); }
+  .card.err p { font-size: 13px; color: var(--err); padding: 2px 0; word-break: break-all; }
+
+  hr.sep { border: none; border-top: 1px solid var(--line); margin: 18px 0; }
+
+  /* 结果 */
+  .res-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .res-head h2 { font-size: 15.5px; font-weight: 600; }
+  .title-list .ti { font-size: 13.5px; padding: 2px 0; }
+  .articles { margin-top: 16px; display: flex; flex-direction: column; gap: 22px; }
+  .article h4 { font-size: 13.5px; font-weight: 700; margin-bottom: 8px; }
+  .article .body { display: flex; flex-direction: column; gap: 8px; }
+  .article .body p.txt { font-size: 13px; color: var(--ink2); line-height: 1.75; white-space: pre-wrap; word-break: break-word; }
+  .article .body .imgbox { margin: 4px 0; }
+  .article .body .imgbox img { max-width: 100%; max-height: 300px; object-fit: contain; border-radius: 6px; border: 1px solid var(--line); display: block; }
+  .article .body .imgurl { font-size: 11px; color: var(--meta); margin-top: 4px; word-break: break-all; }
+  .article .b-tag { font-weight: 700; color: var(--ink); }
+  .article .lnk, .lnk { color: #0984e3; text-decoration: underline; word-break: break-all; }
+  table.tbl { border-collapse: collapse; width: 100%; margin: 6px 0; }
+  table.tbl th, table.tbl td { border: 1px solid #cfd4d5; padding: 6px 8px; font-size: 12.5px; color: var(--ink); text-align: left; vertical-align: top; }
+  table.tbl th.h, table.tbl td.h { background: #f1f2f1; font-weight: 700; }
+  .empty { text-align: center; color: #b2b8ba; font-size: 13px; padding: 8px 0 4px; }
+
+  .hint { margin-top: 10px; font-size: 12px; color: #b2b8ba; line-height: 1.7; }
+  .hint code { font-family: ui-monospace, Menlo, monospace; font-size: 11px; background: #f1f2f1; border-radius: 4px; padding: 1px 5px; color: var(--ink2); }
+
+  /* 浏览器打开时的醒目引导（桌面应用内不会显示） */
+  #browserGuide { display: none; margin-bottom: 20px; border: 2px solid #F59E0B; background: #FFF8EB; border-radius: 10px; padding: 18px 20px; }
+  #browserGuide.show { display: block; }
+  #browserGuide h3 { font-size: 15px; color: #B45309; margin-bottom: 6px; }
+  #browserGuide p { font-size: 13px; color: #92400E; line-height: 1.8; }
+  #browserGuide code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: #FDE9C8; border-radius: 4px; padding: 2px 6px; color: #92400E; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- 浏览器打开时的引导（桌面应用内自动隐藏） -->
+  <div id="browserGuide">
+    <h3>⚠️ 当前是在浏览器中打开，抓取功能不可用</h3>
+    <p>请使用「集微文章抓取工具」桌面应用运行：
+      Mac 上双击 <code>集微文章抓取工具.app</code>；或在项目目录执行 <code>npm start</code>。Windows 上双击 <code>集微文章抓取工具.exe</code>。</p>
+  </div>
+
+  <header>
+    <h1>集微文章抓取及标题内容汇总工具</h1>
+    <p>提取集微网文章标题、正文、图片，按要求排版，可一键复制粘贴至 mis 后台。支持从混合文本中自动识别链接。</p>
+  </header>
+
+  <!-- 输入卡片 -->
+  <div class="card">
+    <label for="input">文章链接（每行一个，也可直接粘贴含标题的混合文本，将自动识别链接部分）</label>
+    <textarea id="input" placeholder="Science刊发！西电集成电路学部郝跃院士团队突破铁电存储器耐久极限
+www.laoyaoba.com/n/1107079
+https://www.laoyaoba.com/html/share/news/1107087?source=app_android_v2&sign=xxxx"></textarea>
+
+    <div class="detect" id="detect">
+      <div class="detect-head">已识别 <b id="detectCount">0</b> 条文章链接（分享链接自动归一化为 /n/ 格式；草稿箱链接保留 sign 以抓取）</div>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-primary" id="btnFetch" disabled>开始抓取</button>
+      <button class="btn-outline" id="btnClear" style="display:none">清空结果</button>
+    </div>
+
+    <div class="progress" id="progress"></div>
+
+    <div class="hint">
+      支持链接格式：<code>www.laoyaoba.com/n/1107079</code> 、
+      <code>laoyaoba.com/html/share/news/1107079?sign=…</code>（自动归一化为 <code>/n/1107079</code>）；
+      标题等非链接文字会被自动忽略。
+    </div>
+  </div>
+
+  <!-- 错误卡片 -->
+  <div class="card err" id="errCard" style="display:none"><div id="errList"></div></div>
+
+  <!-- 结果卡片 -->
+  <div class="card" id="resCard" style="display:none">
+    <div class="res-head">
+      <h2>抓取结果</h2>
+      <button class="btn-copy" id="btnCopy">一键复制全部</button>
+    </div>
+    <hr class="sep" />
+    <div class="title-list" id="titleList"></div>
+    <hr class="sep" />
+    <div class="articles" id="articles"></div>
+  </div>
+
+  <div class="empty" id="empty" style="display:none">暂无结果</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 全局错误兜底：异常时给出可见反馈，避免"点了没反应" ---------- */
+  function showErrorToast(msg) {
+    try {
+      var t = document.getElementById('errToast');
+      if (!t) {
+        t = document.createElement('div');
+        t.id = 'errToast';
+        t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:80%;background:#D63031;color:#fff;font-size:13px;padding:8px 18px;border-radius:8px;z-index:99;box-shadow:0 4px 12px rgba(0,0,0,.18);';
+        document.body.appendChild(t);
+      }
+      t.textContent = msg;
+      clearTimeout(t._timer);
+      t._timer = setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 6000);
+    } catch (_) {}
+  }
+  window.addEventListener('error', function (e) {
+    showErrorToast('界面异常：' + ((e && e.message) || '未知错误') + '（建议点「清空结果」重试）');
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    showErrorToast('操作异常：' + ((r && r.message) || String(r || '未知原因')));
+  });
+
+  var $input = document.getElementById('input');
+  var $detect = document.getElementById('detect');
+  var $detectCount = document.getElementById('detectCount');
+  var $chips = document.getElementById('chips');
+  var $btnFetch = document.getElementById('btnFetch');
+  var $btnClear = document.getElementById('btnClear');
+  var $btnCopy = document.getElementById('btnCopy');
+  var $progress = document.getElementById('progress');
+  var $errCard = document.getElementById('errCard');
+  var $errList = document.getElementById('errList');
+  var $resCard = document.getElementById('resCard');
+  var $titleList = document.getElementById('titleList');
+  var $articles = document.getElementById('articles');
+  var $empty = document.getElementById('empty');
+
+  var detected = [];          // [{id, raw, normalized, fetchUrl}]
+  var results = [];           // 抓取结果（按输入顺序）
+  var systemError = '';       // 系统级错误（非单条链接错误）
+  var busy = false;
+  var desktop = !!(window.api && window.api.isDesktop);
+
+  /* ---------- 非桌面环境回退（浏览器直接打开 index.html 时仍可识别链接） ---------- */
+  if (!desktop) {
+    var RE = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)*laoyaoba\.com\/(?:n\/(\d+)|html\/share\/news\/(\d+))(?:\?([^\s"'<>，。；]*)?)?/gi;
+    window.api = {
+      isDesktop: false,
+      extractUrls: function (t) {
+        var out = [], seen = {}, m, re = new RegExp(RE.source, 'gi');
+        while ((m = re.exec(t || '')) !== null) {
+          var id = m[1] || m[2];
+          if (!id || seen[id]) continue;
+          seen[id] = 1;
+          var isShare = !!m[2];
+          var q = m[3] ? '?' + m[3] : '';
+          out.push({
+            id: id, raw: m[0],
+            normalized: 'https://www.laoyaoba.com/n/' + id,
+            fetchUrl: isShare ? 'https://www.laoyaoba.com/html/share/news/' + id + q
+                              : 'https://www.laoyaoba.com/html/share/news/' + id,
+            draft: isShare && /[?&]sign=/.test(q)
+          });
+        }
+        return out;
+      },
+      fetchArticles: function () {
+        return Promise.reject(new Error('抓取功能需要在桌面应用中运行（npm start 启动）'));
+      },
+      copyRich: function () { return Promise.resolve({ ok: false }); },
+      formatPlainText: function () { return ''; },
+      formatHtml: function () { return ''; },
+      onArticleProgress: function () {}
+    };
+  }
+
+  /* ---------- 链接实时识别 ---------- */
+  var debTimer = null;
+  $input.addEventListener('input', function () {
+    clearTimeout(debTimer);
+    debTimer = setTimeout(refreshDetect, 180);
+  });
+
+  function refreshDetect() {
+    // 兼容同步返回与 Promise 返回两种实现
+    Promise.resolve(window.api.extractUrls($input.value)).then(function (list) {
+      detected = list || [];
+      $detectCount.textContent = String(detected.length);
+      $chips.innerHTML = '';
+      detected.forEach(function (u) {
+        var c = document.createElement('span');
+        // 草稿（带 sign）链接原样显示，避免误认为 /n/ 可直接访问
+        c.className = 'chip' + (u.draft ? ' draft' : '');
+        c.textContent = u.draft ? u.fetchUrl : u.normalized;
+        c.title = u.draft ? '草稿箱文章（保留 sign 抓取）' : '原文输入：' + u.raw;
+        $chips.appendChild(c);
+      });
+      $detect.className = detected.length ? 'detect show' : 'detect';
+      $btnFetch.disabled = busy || detected.length === 0;
+    }).catch(function () {
+      detected = [];
+      $btnFetch.disabled = true;
+    });
+  }
+
+  /* ---------- 开始抓取 ---------- */
+  $btnFetch.addEventListener('click', function () {
+    if (busy || !detected.length) return;
+    busy = true;
+    $btnFetch.disabled = true;
+    $btnFetch.innerHTML = '<span class="spin"></span>抓取中...';
+    $btnClear.style.display = 'none';
+    results = [];
+    systemError = '';
+    $titleList.innerHTML = '';
+    $articles.innerHTML = '';
+    $errList.innerHTML = '';
+    $errCard.style.display = 'none';
+    $resCard.style.display = 'none';
+    $empty.style.display = 'none';
+
+    // 进度行初始化（按识别顺序）
+    $progress.className = 'progress show';
+    $progress.innerHTML = '';
+    detected.forEach(function (u, i) {
+      var row = document.createElement('div');
+      row.className = 'prow';
+      row.id = 'prow-' + i;
+      row.innerHTML =
+        '<span class="mono">' + (i + 1) + '.</span>' +
+        '<span class="t mono">' + u.normalized + '</span>' +
+        '<span class="st st-wait">等待</span>';
+      $progress.appendChild(row);
+    });
+
+    if (window.api.onArticleProgress) {
+      window.api.onArticleProgress(function (p) { onOne(p.index, p.result, p.done, p.total); });
+    }
+
+    var urls = detected.map(function (u) { return u.fetchUrl || u.normalized; });
+    window.api.fetchArticles(urls).then(function () {
+      finish();
+    }).catch(function (err) {
+      // 系统级错误（如非桌面环境）
+      $progress.className = 'progress';
+      systemError = err && err.message ? err.message : '抓取失败';
+      renderErrors();
+      finish();
+    });
+
+    function finish() {
+      busy = false;
+      $btnFetch.innerHTML = '开始抓取';
+      refreshDetect();
+      $btnClear.style.display = results.length ? 'inline-block' : 'none';
+      renderErrors();
+    }
+  });
+
+  function setStatus(i, cls, label) {
+    var row = document.getElementById('prow-' + i);
+    if (!row) return;
+    var st = row.querySelector('.st');
+    st.className = 'st ' + cls;
+    st.textContent = label;
+  }
+
+  function onOne(index, result, done, total) {
+    setStatus(index,
+      result.error ? 'st-fail' : 'st-ok',
+      result.error ? '失败' : '完成 ' + done + '/' + total);
+    if (result.error) return;
+    results[index] = result;
+    renderAll(); // 全量按输入顺序重渲染（并发完成顺序不定）
+    $resCard.style.display = 'block';
+  }
+
+  /* ---------- 错误汇总 ---------- */
+  function renderErrors() {
+    $errList.innerHTML = '';
+    // 系统级错误优先显示
+    if (systemError) {
+      var p0 = document.createElement('p');
+      p0.textContent = systemError;
+      $errList.appendChild(p0);
+      $errCard.style.display = 'block';
+      return;
+    }
+    detected.forEach(function (u, i) {
+      if (results[i] && results[i].error) {
+        var p = document.createElement('p');
+        p.textContent = u.normalized + '：' + results[i].error;
+        $errList.appendChild(p);
+      }
+    });
+    $errCard.style.display = $errList.children.length ? 'block' : 'none';
+  }
+
+  /* ---------- 结果渲染 ---------- */
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function renderPreviewContent(content, source) {
+    var frag = document.createDocumentFragment();
+    (content || []).forEach(function (item) {
+      if (item.type === 'text' && item.text && item.text.trim()) {
+        var p = document.createElement('p');
+        p.className = 'txt';
+        // **x** → 加粗；[T](href) → 超链接；\n → 换行
+        p.innerHTML = esc(item.text.trim())
+          .replace(/\*\*(.+?)\*\*/g, '<span class="b-tag">$1</span>')
+          .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a class="lnk" href="$2" target="_blank" rel="noopener">$1</a>')
+          .replace(/\n/g, '<br/>');
+        frag.appendChild(p);
+      } else if (item.type === 'image' && item.imageUrl) {
+        var box = document.createElement('div');
+        box.className = 'imgbox';
+        var img = document.createElement('img');
+        img.loading = 'lazy';
+        img.src = item.imageUrl;
+        img.alt = '正文图片';
+        box.appendChild(img);
+        var cap = document.createElement('div');
+        cap.className = 'imgurl';
+        cap.textContent = '[img] ' + item.imageUrl + ' [/img]';
+        box.appendChild(cap);
+        frag.appendChild(box);
+      } else if (item.type === 'table' && item.rows && item.rows.length) {
+        frag.appendChild(buildPreviewTable(item.rows));
+      }
+    });
+    // 转载来源：与复制输出一致，并入最后一个文本段落末尾（不另起一行）
+    if (source) {
+      var lastNode = frag.lastChild;
+      if (lastNode && lastNode.classList && lastNode.classList.contains('txt')) {
+        lastNode.innerHTML += '<span class="b-tag">（' + esc(source) + '）</span>';
+      } else {
+        var sp = document.createElement('p');
+        sp.className = 'txt';
+        sp.innerHTML = '<span class="b-tag">（' + esc(source) + '）</span>';
+        frag.appendChild(sp);
+      }
+    }
+    return frag;
+  }
+
+  /** 预览表格：行列结构与复制输出一致 */
+  function buildPreviewTable(rows) {
+    var tbl = document.createElement('table');
+    tbl.className = 'tbl';
+    (rows || []).forEach(function (cells) {
+      var tr = tbl.insertRow(-1);
+      (cells || []).forEach(function (c) {
+        var cell = tr.insertCell(-1);
+        if (c.th) cell.className = 'h';
+        if (c.span) {
+          var pairs = c.span.split(/\s+/);
+          pairs.forEach(function (p) {
+            var kv = p.split('=');
+            if (kv[0] && kv[1]) cell.setAttribute(kv[0], kv[1].replace(/"/g, ''));
+          });
+        }
+        cell.textContent = c.text || '';
+      });
+    });
+    return tbl;
+  }
+
+  /** 全量重渲染结果区：严格按输入链接顺序（编号 = 输入顺序；仅一条资讯时不加编号） */
+  function renderAll() {
+    $titleList.innerHTML = '';
+    $articles.innerHTML = '';
+    var doneCount = results.filter(function (a) { return a && a.title; }).length;
+    var numbered = doneCount > 1;
+    var num = function (i) { return numbered ? (i + 1) + '.' : ''; };
+    results.forEach(function (a, i) {
+      if (!a || !a.title) return;
+
+      // 标题汇总项
+      var ti = document.createElement('div');
+      ti.className = 'ti';
+      ti.textContent = num(i) + a.title;
+      $titleList.appendChild(ti);
+
+      // 分篇预览
+      var art = document.createElement('div');
+      art.className = 'article';
+      var h = document.createElement('h4');
+      h.textContent = num(i) + a.title;
+      art.appendChild(h);
+      var body = document.createElement('div');
+      body.className = 'body';
+      body.appendChild(renderPreviewContent(a.content, a.source));
+      art.appendChild(body);
+      $articles.appendChild(art);
+    });
+  }
+
+  /* ---------- 一键复制 ---------- */
+  $btnCopy.addEventListener('click', function () {
+    var ok = results.filter(function (r) { return r && r.title; });
+    if (!ok.length) return;
+    var plain = window.api.formatPlainText(ok);
+    var html = window.api.formatHtml(ok);
+    window.api.copyRich(html, plain).then(function (r) {
+      if (r && r.ok) {
+        $btnCopy.textContent = '已复制 ✓';
+        $btnCopy.className = 'btn-copy copied';
+        setTimeout(function () {
+          $btnCopy.textContent = '一键复制全部';
+          $btnCopy.className = 'btn-copy';
+        }, 2000);
+      }
+    });
+  });
+
+  /* ---------- 清空 ---------- */
+  $btnClear.addEventListener('click', function () {
+    $input.value = '';      // 同步清空输入框
+    results = [];
+    systemError = '';
+    $resCard.style.display = 'none';
+    $errCard.style.display = 'none';
+    $progress.className = 'progress';
+    $btnClear.style.display = 'none';
+    refreshDetect();        // 重置链接识别（chips、按钮状态）
+  });
+
+  refreshDetect();
+  if (!desktop) document.getElementById('browserGuide').className = 'show';
+})();
+</script>
+</body>
+</html>

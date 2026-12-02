@@ -1,0 +1,16 @@
+# 依赖
+node_modules/
+
+# 打包产物（软件包通过 GitHub Release 发布，不入库）
+dist/
+
+# 本地 npm 镜像与安全配置（各机器自行配置）
+.npmrc
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 临时与日志
+*.log
+*.tmp
