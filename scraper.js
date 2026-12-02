@@ -1,17 +1,17 @@
 'use strict';
 /**
- * scraper.js — 集微网(laoyaoba.com)文章抓取与解析核心模块
+ * scraper.js — 资讯文章抓取与解析核心模块
  *
- * 关键机制（逆向自原工具 cvwwn75hjf.coze.site 的 /api/fetch）：
- * - laoyaoba.com/n/{id} 页面为前端渲染空壳，无 SSR 正文；
- * - 因此统一转为分享页 https://www.laoyaoba.com/html/share/news/{id} 抓取，
+ * 关键机制：
+ * - 文章页 /n/{id} 为前端渲染空壳，无 SSR 正文；
+ * - 因此统一转为分享页 /html/share/news/{id} 抓取，
  *   该页含完整 HTML：标题位于 <p class="title">（或 og:title），
  *   正文位于 <div id="zw"> 内的 <p> 段落（含 <img> 正文图）。
  *
  * 链接识别（本次新增需求）：
  * - 支持在混合文本（标题 + 链接等）中直接提取链接，忽略标题等非链接文字；
  * - 分享链接 …/html/share/news/1107079?source=…&sign=… 自动归一化为 …/n/1107079；
- * - 支持无协议头（www.laoyaoba.com/n/1107079）与任意子域（m./www.）。
+ * - 支持无协议头与任意子域（m./www.）。
  */
 
 const https = require('https');
@@ -23,17 +23,17 @@ const UA =
 
 /* ==================== 链接识别与归一化 ==================== */
 
-// 匹配 laoyaoba.com 下的 /n/{id} 与 /html/share/news/{id}（协议与子域均可省略，query 单独捕获）
+// 匹配目标站点下的 /n/{id} 与 /html/share/news/{id}（协议与子域均可省略，query 单独捕获）
 const LINK_RE =
   /(?:https?:\/\/)?(?:[a-z0-9-]+\.)*laoyaoba\.com\/(?:n\/(\d+)|html\/share\/news\/(\d+))(?:\?([^\s"'<>，。；]*)?)?/gi;
 
 /**
- * 从任意混合文本中提取集微文章链接（忽略标题等非链接文字），并归一化。
+ * 从任意混合文本中提取文章链接（忽略标题等非链接文字），并归一化。
  *
  * 抓取地址规则：
  * - /n/{id} 链接 → 转为分享页 …/html/share/news/{id} 抓取（/n/ 页面为前端渲染空壳）；
  * - /html/share/news/{id}?…&sign=… 链接 → 保留原 query 抓取。
- *   MIS 后台「未发布文章（草稿箱）的预览分享链接」必须携带 sign 才能访问（否则提示“该页面不存在”），
+ *   后台「未发布文章（草稿箱）的预览分享链接」必须携带 sign 才能访问（否则提示“该页面不存在”），
  *   因此不能丢弃原始 query；此类链接同时标记 draft=true（显示层不归一化为 /n/）。
  *
  * @param {string} text 用户输入（可含标题、说明文字、若干链接）
@@ -73,7 +73,7 @@ function normalizeOne(rawUrl) {
 
 /* ==================== HTTP 抓取 ==================== */
 
-// keep-alive 连接池：同一批抓取均为 laoyaoba.com，复用 TLS 连接避免反复握手
+// keep-alive 连接池：同一批抓取均为同一目标站点，复用 TLS 连接避免反复握手
 const agentOpts = { keepAlive: true, keepAliveMsecs: 30000, maxSockets: 6, maxFreeSockets: 4 };
 const httpsAgent = new https.Agent({ ...agentOpts });
 const httpsAgentInsecure = new https.Agent({ ...agentOpts, rejectUnauthorized: false });
@@ -377,7 +377,7 @@ function parseTextSegments(fragment, content) {
         t = t.replace(/[（(]\s*校对(?:人)?\s*[/／：:][^）)]*[）)]/g, '').replace(/\n{2,}/g, '\n').trim();
         // 整段仅为校对署名（无括号，如「校对：赵月」）也移除
         if (/^校对(?:人)?\s*[/／：:]/.test(t) && t.length <= 40) t = '';
-        // 压缩连续空白（原文 &nbsp; 图注空格等）为单个空格，避免 MIS 发布后出现多余空格
+        // 压缩连续空白（原文 &nbsp; 图注空格等）为单个空格，避免发布后出现多余空格
         t = t.replace(/[ \u00A0]{2,}/g, ' ').trim();
         // 段落级加粗：逐行包 ** 标记（format 阶段转 <strong>）；已含 ** 标记（内联加粗）时不叠加
         if (pBold && t && !t.includes('**')) {
@@ -560,7 +560,7 @@ async function fetchArticle(rawUrlOrId) {
         normalizedUrl: '',
         title: '',
         content: [],
-        error: '无法识别的链接（仅支持 laoyaoba.com 文章链接）',
+        error: '无法识别的链接（仅支持目标网站文章链接）',
       };
     }
     id = n.id;
@@ -581,7 +581,7 @@ async function fetchArticle(rawUrlOrId) {
     const content = extractBody(html);
     if (!content.length) {
       if (/该页面不存在/.test(html)) {
-        throw new Error('文章不存在或未发布：MIS 预览链接需包含完整 sign 参数');
+        throw new Error('文章不存在或未发布：预览链接需包含完整 sign 参数');
       }
       throw new Error('未解析到正文内容');
     }

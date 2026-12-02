@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>集微文章抓取工具</title>
+<title>文章抓取排版工具</title>
 <style>
   :root {
     --bg: #FAFAF9;
@@ -144,21 +144,21 @@
   <!-- 浏览器打开时的引导（桌面应用内自动隐藏） -->
   <div id="browserGuide">
     <h3>⚠️ 当前是在浏览器中打开，抓取功能不可用</h3>
-    <p>请使用「集微文章抓取工具」桌面应用运行：
-      Mac 上双击 <code>集微文章抓取工具.app</code>；或在项目目录执行 <code>npm start</code>。Windows 上双击 <code>集微文章抓取工具.exe</code>。</p>
+    <p>请使用「文章抓取排版工具」桌面应用运行：
+      Mac 上双击 <code>文章抓取排版工具.app</code>；或在项目目录执行 <code>npm start</code>。Windows 上双击 <code>文章抓取排版工具.exe</code>。</p>
   </div>
 
   <header>
-    <h1>集微文章抓取及标题内容汇总工具</h1>
-    <p>提取集微网文章标题、正文、图片，按要求排版，可一键复制粘贴至 mis 后台。支持从混合文本中自动识别链接。</p>
+    <h1>文章抓取排版工具</h1>
+    <p>提取资讯文章标题、正文、图片，按要求排版，可一键复制粘贴至后台编辑器。支持从混合文本中自动识别链接。</p>
   </header>
 
   <!-- 输入卡片 -->
   <div class="card">
     <label for="input">文章链接（每行一个，也可直接粘贴含标题的混合文本，将自动识别链接部分）</label>
-    <textarea id="input" placeholder="Science刊发！西电集成电路学部郝跃院士团队突破铁电存储器耐久极限
-www.laoyaoba.com/n/1107079
-https://www.laoyaoba.com/html/share/news/1107087?source=app_android_v2&sign=xxxx"></textarea>
+    <textarea id="input" placeholder="示例：标题文字
+www.example.com/n/1107079
+https://www.example.com/html/share/news/1107087?source=app&sign=xxxx"></textarea>
 
     <div class="detect" id="detect">
       <div class="detect-head">已识别 <b id="detectCount">0</b> 条文章链接（分享链接自动归一化为 /n/ 格式；草稿箱链接保留 sign 以抓取）</div>
@@ -173,8 +173,8 @@ https://www.laoyaoba.com/html/share/news/1107087?source=app_android_v2&sign=xxxx
     <div class="progress" id="progress"></div>
 
     <div class="hint">
-      支持链接格式：<code>www.laoyaoba.com/n/1107079</code> 、
-      <code>laoyaoba.com/html/share/news/1107079?sign=…</code>（自动归一化为 <code>/n/1107079</code>）；
+      支持链接格式：<code>www.example.com/n/1107079</code> 、
+      <code>example.com/html/share/news/1107079?sign=…</code>（自动归一化为 <code>/n/1107079</code>）；
       标题等非链接文字会被自动忽略。
     </div>
   </div>

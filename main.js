@@ -10,7 +10,7 @@ const path = require('path');
 const { fetchArticles } = require('./scraper');
 const { formatPlainText, formatHtml } = require('./format');
 
-app.setName('集微文章抓取工具');
+app.setName('文章抓取排版工具');
 
 // 兼容受限环境（企业管控/虚拟化）：本应用仅加载本地页面，关闭 Chromium 多进程沙盒不影响安全
 app.commandLine.appendSwitch('no-sandbox');
@@ -42,7 +42,7 @@ if (!gotTheLock) {
       height: 840,
       minWidth: 820,
       minHeight: 620,
-      title: '集微文章抓取工具',
+      title: '文章抓取排版工具',
       backgroundColor: '#FAFAF9',
       autoHideMenuBar: true,
       webPreferences: {
@@ -77,7 +77,7 @@ if (!gotTheLock) {
     return results;
   });
 
-  // 富文本复制：同时写入 text/html 与 text/plain，粘贴进 MIS 后台保留排版
+  // 富文本复制：同时写入 text/html 与 text/plain，粘贴进后台编辑器保留排版
   ipcMain.handle('copy-rich', (_e, { html, text }) => {
     try {
       clipboard.write({ html: String(html || ''), text: String(text || '') });

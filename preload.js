@@ -22,7 +22,7 @@ ipcRenderer.on('article-progress', (_e, payload) => {
 });
 
 contextBridge.exposeInMainWorld('api', {
-  /** 从混合文本识别集微文章链接（同步返回 [{id, raw, normalized, fetchUrl}]） */
+  /** 从混合文本识别文章链接（同步返回 [{id, raw, normalized, fetchUrl}]） */
   extractUrls: (text) => extractUrls(text),
 
   /** 批量抓取文章 */
