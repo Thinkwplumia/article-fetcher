@@ -90,6 +90,15 @@ npm run dist:win              # 生成 dist/ 下的 Windows 安装包
 4. 点击「一键复制全部」；
 5. 到目标后台正文编辑器中直接 `Cmd/Ctrl + V` 粘贴，排版（编号加粗标题、段落、图片）即自动保留。
 
+## 版本历史
+
+完整更新记录见 [Releases 页面](https://github.com/Thinkwplumia/article-fetcher/releases)，历史版本安装包长期保留、可随时下载。
+
+| 版本 | 发布日期 | 主要更新 | 安装包下载 |
+| --- | --- | --- | --- |
+| [v1.1.0](https://github.com/Thinkwplumia/article-fetcher/releases/tag/v1.1.0) | 2026-12-04 | 新增**小标题加粗识别**（`<h1>-<h6>` / 段落级 / 行内加粗样式）；新增**报名链接二维码**（报名/申报类链接下方自动追加 200×200 二维码）；修复裸 `**` 星号残留与嵌套 `<p>` 首段丢失；新增 GitHub Actions 自动构建 Mac/Win 安装包 | [Mac](https://github.com/Thinkwplumia/article-fetcher/releases/download/v1.1.0/article-fetcher-v1.1.0-Mac-arm64.zip) · [Win](https://github.com/Thinkwplumia/article-fetcher/releases/download/v1.1.0/article-fetcher-v1.1.0-win-x64.zip) |
+| [v1.0.0](https://github.com/Thinkwplumia/article-fetcher/releases/tag/v1.0.0) | 2026-12-02 | 首个版本：智能链接识别与分享链接归一化、批量抓取（并发 3、实时进度）、转载来源标识、图文表格解析与隐藏图过滤、一键复制双格式排版 | [Mac](https://github.com/Thinkwplumia/article-fetcher/releases/download/v1.0.0/article-fetcher-v1.0.0-Mac-arm64.zip) · [Win](https://github.com/Thinkwplumia/article-fetcher/releases/download/v1.0.0/article-fetcher-v1.0.0-win-x64.zip) |
+
 ## 项目结构
 
 ```
