@@ -1,12 +1,11 @@
 name: Build Desktop Apps
 
-# 推送 v* 标签（或创建 Release）时，自动构建 Mac / Windows 桌面包并上传到对应 Release
+# 推送 v* 标签时，自动构建 Mac / Windows 桌面包并上传到对应 Release
+# （gh release create 建标签同样会触发 push: tags，故无需 release 触发器，避免重复构建）
 on:
   push:
     tags:
       - 'v*'
-  release:
-    types: [published]
 
 permissions:
   contents: write
