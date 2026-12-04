@@ -1,11 +1,17 @@
 name: Build Desktop Apps
 
-# 推送 v* 标签时，自动构建 Mac / Windows 桌面包并上传到对应 Release
-# （gh release create 建标签同样会触发 push: tags，故无需 release 触发器，避免重复构建）
+# 推送 v* 标签时，自动构建 Mac / Windows 桌面包并上传到对应 Release；
+# 也可手动触发（gh workflow run build.yml -f tag=v1.1.0）补跑某个版本的构建
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '目标 Release 标签（如 v1.1.0；留空则不上传）'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -34,14 +40,17 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      # 未设置 GH_TOKEN，避免 electron-builder 在 tag 构建时自动发布；
-      # 产物统一由下方步骤上传到本次标签对应的 Release
+      # GH_TOKEN 供 electron-builder 解析仓库信息（macOS 构建必需）；
+      # --publish never 关闭其自动发布，产物统一由下方步骤上传
       - name: Build
-        run: npx electron-builder ${{ matrix.args }}
+        run: npx electron-builder ${{ matrix.args }} --publish never
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload artifacts to release
         uses: softprops/action-gh-release@v2
         with:
+          tag: ${{ inputs.tag || github.ref_name }}
           files: |
             dist/*.zip
             dist/*.dmg
