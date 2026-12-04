@@ -12,6 +12,14 @@
  * - 支持在混合文本（标题 + 链接等）中直接提取链接，忽略标题等非链接文字；
  * - 分享链接 …/html/share/news/1107079?source=…&sign=… 自动归一化为 …/n/1107079；
  * - 支持无协议头与任意子域（m./www.）。
+ *
+ * 正文格式增强（v1.1）：
+ * - <h1>-<h6> 小标题整段按加粗输出（** 标记，复制时还原为 <strong>）；
+ * - <p style="font-weight:bold"> 段落与 <span style="font-weight:bold"> 内联加粗同样支持；
+ * - <strong>/<b> 包裹 <img> 时残留的裸 ** 标记自动丢弃，不进入正文；
+ * - 嵌套 <p> 异常结构（如 <p><p>…</p>正文</p>）中未被包裹的游离正文也能解析；
+ * - 报名/申报类超链接（如【奖项申报入口】）：段落后自动追加 200x200 二维码图，
+ *   供公众号/打印场景读者扫码访问（普通引用链接不生成）。
  */
 
 const https = require('https');
@@ -324,7 +332,7 @@ function extractSource(html) {
   return sm ? sm[1].trim() : '';
 }
 
-/** 提取正文（div#zw → 表格保留行列结构，其余逐 <p> 解析为 text / image 项） */
+/** 提取正文（div#zw → 表格保留行列结构，其余逐 <p>/<h1-6> 解析为 text / image 项） */
 function extractBody(html) {
   const start = html.search(/id\s*=\s*(['"])zw\1/i);
   if (start < 0) return [];
@@ -359,16 +367,43 @@ function extractBody(html) {
   return content;
 }
 
-/** 解析一段 HTML 中的 <p> 段落为 text / image 项 */
+/* ==================== 报名类链接二维码 ==================== */
+
+// 报名/申报类链接文字关键词：链接文字命中才生成二维码（避免普通引用链接误加）
+const QR_LINK_RE =
+  /\[([^\]]*(?:报名|申报|入口|注册|登记|投票|评选|申请|参会|购票|预约|征集|回执|签到)[^\]]*)\]\(([^)\s]+)\)/g;
+
+/** 报名类链接 → 二维码图 URL（200x200 PNG，在线生成，发布时随图床抓取） */
+function qrUrlFor(href) {
+  return 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(href);
+}
+
+/** 扫描段落文本中的报名类链接，在其后追加 200x200 二维码图项（链接文字下方供读者扫码） */
+function appendActionQr(text, content) {
+  const re = new RegExp(QR_LINK_RE.source, 'g');
+  let m;
+  while ((m = re.exec(String(text))) !== null) {
+    content.push({ type: 'image', imageUrl: qrUrlFor(m[2]), qr: true });
+  }
+}
+
+/**
+ * 解析一段 HTML 中的 <p>/<h1-6> 段落及块间游离文本为 text / image 项
+ * - <h1>-<h6> 小标题整段按加粗处理（** 标记，复制时还原为 <strong>）；
+ * - <p style="font-weight:bold"> 段落同样整段加粗；
+ * - 嵌套 <p> 异常结构（如 <p><p>…</p>正文</p>）中未被包裹的游离正文也能解析，
+ *   避免首段丢失；
+ * - 图片被 <strong>/<b> 包裹（如 <strong><img></strong>）时，加粗标记残留为
+ *   仅含 ** 的文本项，予以丢弃，避免正文出现裸星号。
+ */
 function parseTextSegments(fragment, content) {
-  const pRe = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
-  let pm;
-  while ((pm = pRe.exec(fragment)) !== null) {
-    // 段落级加粗（如 <p style="font-weight:bold"> 小标题）：整段按加粗处理
-    const pBold = /\bfont-weight\s*:\s*(?:bold|bolder|[7-9]00)\b/i.test(pm[1] || '');
-    const pInner = pm[2];
-    // 按图片标签切分段落，保持图文出现顺序（图前文字 → 图 → 图后文字）
-    const parts = pInner.split(/(<img\b[^>]*>)/i);
+  // 段落/标题切分：块级元素按出现顺序匹配（img 与表格已在外层处理）
+  const blockRe = /<(p|h[1-6])\b([^>]*)>([\s\S]*?)<\/\1>/gi;
+
+  /** 处理一段原始 HTML：按图片切分，文本部分清洗后入列 */
+  const pushChunk = (chunk, forceBold) => {
+    // 按图片标签切分，保持图文出现顺序（图前文字 → 图 → 图后文字）
+    const parts = String(chunk || '').split(/(<img\b[^>]*>)/i);
     let textBuf = '';
     const flush = () => {
       if (textBuf.trim()) {
@@ -379,11 +414,17 @@ function parseTextSegments(fragment, content) {
         if (/^校对(?:人)?\s*[/／：:]/.test(t) && t.length <= 40) t = '';
         // 压缩连续空白（原文 &nbsp; 图注空格等）为单个空格，避免发布后出现多余空格
         t = t.replace(/[ \u00A0]{2,}/g, ' ').trim();
-        // 段落级加粗：逐行包 ** 标记（format 阶段转 <strong>）；已含 ** 标记（内联加粗）时不叠加
-        if (pBold && t && !t.includes('**')) {
+        // 仅由 ** 标记/空白组成的残留（如 <strong><img></strong> 中图片两侧的 **）：丢弃
+        if (t && !/[^\s*]/.test(t)) t = '';
+        // 标题/段落级加粗：逐行包 ** 标记（format 阶段转 <strong>）；已含 ** 标记（内联加粗）时不叠加
+        if (forceBold && t && !t.includes('**')) {
           t = t.split('\n').map((l) => (l.trim() ? `**${l.trim()}**` : l)).join('\n');
         }
-        if (t) content.push({ type: 'text', text: t });
+        if (t) {
+          content.push({ type: 'text', text: t });
+          // 报名/申报类超链接：段落后追加 200x200 二维码图
+          appendActionQr(t, content);
+        }
       }
       textBuf = '';
     };
@@ -400,7 +441,22 @@ function parseTextSegments(fragment, content) {
       }
     }
     flush();
+  };
+
+  let bm;
+  let last = 0;
+  while ((bm = blockRe.exec(fragment)) !== null) {
+    // 块级元素之间的游离文本（嵌套 <p> 等异常结构中的裸正文）：按普通文本解析
+    if (bm.index > last) pushChunk(fragment.slice(last, bm.index), false);
+    const tag = bm[1].toLowerCase();
+    // <h1>-<h6> 标题默认加粗；<p style="font-weight:bold"> 段落同样整段加粗
+    const forceBold =
+      /^h[1-6]$/.test(tag) ||
+      /\bfont-weight\s*:\s*(?:bold|bolder|[7-9]00)\b/i.test(bm[2] || '');
+    pushChunk(bm[3], forceBold);
+    last = bm.index + bm[0].length;
   }
+  if (last < fragment.length) pushChunk(fragment.slice(last), false);
 }
 
 /** 解析 <table> 为 {type:'table', rows:[[{text,th,span},...],...]}（保留表头与合并单元格属性） */

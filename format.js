@@ -125,7 +125,9 @@ function formatHtml(articles) {
         t.push(textToParas(item.text.trim()));
       } else if (item.type === 'image' && item.imageUrl) {
         // HTML 风格 img（非 XHTML 自闭合），兼容后台编辑器解析器（自闭合 /> 会触发其解析 bug）
-        t.push(`<p><img src="${item.imageUrl}"></p>`);
+        // 二维码图（报名类链接）：显式 200x200 尺寸，保证粘贴后扫码可用
+        const sizeAttr = item.qr ? ' width="200" height="200"' : '';
+        t.push(`<p><img src="${item.imageUrl}"${sizeAttr}></p>`);
       } else if (item.type === 'table' && item.rows && item.rows.length) {
         t.push(buildTableHtml(item.rows));
       }

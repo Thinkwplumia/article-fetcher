@@ -1,0 +1,49 @@
+name: Build Desktop Apps
+
+# 推送 v* 标签（或创建 Release）时，自动构建 Mac / Windows 桌面包并上传到对应 Release
+on:
+  push:
+    tags:
+      - 'v*'
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            args: --mac
+          - os: windows-latest
+            args: --win
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      # 未设置 GH_TOKEN，避免 electron-builder 在 tag 构建时自动发布；
+      # 产物统一由下方步骤上传到本次标签对应的 Release
+      - name: Build
+        run: npx electron-builder ${{ matrix.args }}
+
+      - name: Upload artifacts to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/*.dmg
+          fail_on_unmatched_files: false

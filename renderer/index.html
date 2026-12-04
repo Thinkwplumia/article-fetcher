@@ -423,11 +423,12 @@ https://www.example.com/html/share/news/1107087?source=app&sign=xxxx"></textarea
         var img = document.createElement('img');
         img.loading = 'lazy';
         img.src = item.imageUrl;
-        img.alt = '正文图片';
+        img.alt = item.qr ? '报名二维码' : '正文图片';
+        if (item.qr) { img.style.maxWidth = '200px'; img.style.maxHeight = '200px'; }
         box.appendChild(img);
         var cap = document.createElement('div');
         cap.className = 'imgurl';
-        cap.textContent = '[img] ' + item.imageUrl + ' [/img]';
+        cap.textContent = item.qr ? '[img] 报名二维码 200x200 [/img]' : '[img] ' + item.imageUrl + ' [/img]';
         box.appendChild(cap);
         frag.appendChild(box);
       } else if (item.type === 'table' && item.rows && item.rows.length) {
