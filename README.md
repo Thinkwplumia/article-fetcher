@@ -38,8 +38,8 @@
 
 | 平台 | 文件 | 使用方法 |
 | --- | --- | --- |
-| Mac (Apple Silicon) | `article-fetcher-v1.1.0-Mac-arm64.zip` | 解压后双击 `文章抓取排版工具.app`（建议拖入「应用程序」文件夹） |
-| Windows x64 | `article-fetcher-v1.1.0-win-x64.zip` | 解压后双击 `文章抓取排版工具.exe` |
+| Mac (Apple Silicon) | `article-fetcher-v1.1.1-Mac-arm64.zip` | 解压后双击 `文章抓取排版工具.app`（建议拖入「应用程序」文件夹） |
+| Windows x64 | `article-fetcher-v1.1.1-win-x64.zip` | 解压后双击 `文章抓取排版工具.exe` |
 
 > Mac 首次打开若提示「无法验证开发者」：在 `文章抓取排版工具.app` 上**右键 → 打开 → 打开**，只需一次；或在「系统设置 → 隐私与安全性」中点击「仍要打开」。
 > 本应用未做公证签名，属正常现象。
@@ -96,6 +96,7 @@ npm run dist:win              # 生成 dist/ 下的 Windows 安装包
 
 | 版本 | 发布日期 | 主要更新 | 安装包下载 |
 | --- | --- | --- | --- |
+| [v1.1.1](https://github.com/Thinkwplumia/article-fetcher/releases/tag/v1.1.1) | 2026-12-22 | 修复**查询式分享链接**（`/html/share/news?source=…&news_id={id}`，ID 位于 query 参数）无法识别的问题，识别后自动归一化为路径式抓取 | [Mac](https://github.com/Thinkwplumia/article-fetcher/releases/download/v1.1.1/article-fetcher-v1.1.1-Mac-arm64.zip) · [Win](https://github.com/Thinkwplumia/article-fetcher/releases/download/v1.1.1/article-fetcher-v1.1.1-win-x64.zip) |
 | [v1.1.0](https://github.com/Thinkwplumia/article-fetcher/releases/tag/v1.1.0) | 2026-12-04 | 新增**小标题加粗识别**（`<h1>-<h6>` / 段落级 / 行内加粗样式）；新增**报名链接二维码**（报名/申报类链接下方自动追加 200×200 二维码）；修复裸 `**` 星号残留与嵌套 `<p>` 首段丢失；新增 GitHub Actions 自动构建 Mac/Win 安装包 | [Mac](https://github.com/Thinkwplumia/article-fetcher/releases/download/v1.1.0/article-fetcher-v1.1.0-Mac-arm64.zip) · [Win](https://github.com/Thinkwplumia/article-fetcher/releases/download/v1.1.0/article-fetcher-v1.1.0-win-x64.zip) |
 | [v1.0.0](https://github.com/Thinkwplumia/article-fetcher/releases/tag/v1.0.0) | 2026-12-02 | 首个版本：智能链接识别与分享链接归一化、批量抓取（并发 3、实时进度）、转载来源标识、图文表格解析与隐藏图过滤、一键复制双格式排版 | [Mac](https://github.com/Thinkwplumia/article-fetcher/releases/download/v1.0.0/article-fetcher-v1.0.0-Mac-arm64.zip) · [Win](https://github.com/Thinkwplumia/article-fetcher/releases/download/v1.0.0/article-fetcher-v1.0.0-win-x64.zip) |
 
