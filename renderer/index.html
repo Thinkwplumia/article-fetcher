@@ -247,17 +247,17 @@ https://www.example.com/html/share/news/1107087?source=app&sign=xxxx"></textarea
 
   /* ---------- 非桌面环境回退（浏览器直接打开 index.html 时仍可识别链接） ---------- */
   if (!desktop) {
-    var RE = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)*laoyaoba\.com\/(?:n\/(\d+)|html\/share\/news\/(\d+))(?:\?([^\s"'<>，。；]*)?)?/gi;
+    var RE = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)*laoyaoba\.com\/(?:n\/(\d+)|html\/share\/news\/(\d+)|html\/share\/news\?([^\s"'<>，。；]*))(?:\?([^\s"'<>，。；]*)?)?/gi;
     window.api = {
       isDesktop: false,
       extractUrls: function (t) {
         var out = [], seen = {}, m, re = new RegExp(RE.source, 'gi');
         while ((m = re.exec(t || '')) !== null) {
-          var id = m[1] || m[2];
+          var id = m[1] || m[2] || (m[3] ? ((m[3].match(/[?&]?news_id=(\d+)/) || [])[1] || null) : null);
           if (!id || seen[id]) continue;
           seen[id] = 1;
-          var isShare = !!m[2];
-          var q = m[3] ? '?' + m[3] : '';
+          var isShare = !m[1];
+          var q = m[3] ? '?' + m[3] : (m[4] ? '?' + m[4] : '');
           out.push({
             id: id, raw: m[0],
             normalized: 'https://www.laoyaoba.com/n/' + id,

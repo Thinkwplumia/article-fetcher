@@ -31,9 +31,9 @@ const UA =
 
 /* ==================== 链接识别与归一化 ==================== */
 
-// 匹配目标站点下的 /n/{id} 与 /html/share/news/{id}（协议与子域均可省略，query 单独捕获）
+// 匹配 /n/{id}、/html/share/news/{id} 与 /html/share/news?…&news_id={id}（协议与子域均可省略；查询式整段 query 捕获为第 3 组，路径式 query 为第 4 组）
 const LINK_RE =
-  /(?:https?:\/\/)?(?:[a-z0-9-]+\.)*laoyaoba\.com\/(?:n\/(\d+)|html\/share\/news\/(\d+))(?:\?([^\s"'<>，。；]*)?)?/gi;
+  /(?:https?:\/\/)?(?:[a-z0-9-]+\.)*laoyaoba\.com\/(?:n\/(\d+)|html\/share\/news\/(\d+)|html\/share\/news\?([^\s"'<>，。；]*))(?:\?([^\s"'<>，。；]*)?)?/gi;
 
 /**
  * 从任意混合文本中提取文章链接（忽略标题等非链接文字），并归一化。
@@ -54,11 +54,13 @@ function extractUrls(text) {
   const re = new RegExp(LINK_RE.source, 'gi');
   let m;
   while ((m = re.exec(String(text))) !== null) {
-    const id = m[1] || m[2];
+    // 查询式分享链接（/html/share/news?…&news_id=123）的 id 在 query 参数中
+    const id = m[1] || m[2] || (m[3] ? ((m[3].match(/[?&]?news_id=(\d+)/) || [])[1] || null) : null);
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    const isShare = !!m[2];
-    const query = m[3] ? '?' + m[3] : '';
+    // 路径式与查询式分享页均保留原 query 抓取（sign 等参数不可丢失）
+    const isShare = !m[1];
+    const query = m[3] ? '?' + m[3] : (m[4] ? '?' + m[4] : '');
     const normalized = `https://www.laoyaoba.com/n/${id}`;
     const fetchUrl = isShare
       ? `https://www.laoyaoba.com/html/share/news/${id}${query}`
@@ -678,7 +680,7 @@ async function fetchArticles(urls, onDone) {
   const repUrl = new Map(); // key -> 该组首次出现的原始链接（保留 sign）
   const uniqIds = [];
   list.forEach((u, i) => {
-    const m = u.match(/html\/share\/news\/(\d+)/) || u.match(/\/n\/(\d+)/);
+    const m = u.match(/html\/share\/news\/(\d+)/) || u.match(/\/n\/(\d+)/) || u.match(/news_id=(\d+)/);
     const key = m ? m[1] : u;
     if (!posById.has(key)) {
       posById.set(key, []);
