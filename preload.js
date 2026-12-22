@@ -8,6 +8,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const { formatPlainText, formatHtml } = require('./format');
 const { extractUrls } = require('./scraper');
+const pkg = require('./package.json');
 
 // 单监听器：渲染端重复订阅时替换回调，避免 progress 事件重复触发渲染
 let progressCb = null;
@@ -42,4 +43,7 @@ contextBridge.exposeInMainWorld('api', {
 
   /** 是否运行于桌面应用环境 */
   isDesktop: true,
+
+  /** 应用版本号（界面标题旁的版本徽标显示用） */
+  appVersion: pkg.version,
 });

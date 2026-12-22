@@ -9,8 +9,10 @@ const { app, BrowserWindow, ipcMain, clipboard, shell } = require('electron');
 const path = require('path');
 const { fetchArticles } = require('./scraper');
 const { formatPlainText, formatHtml } = require('./format');
+const pkg = require('./package.json');
 
-app.setName('文章抓取排版工具');
+const APP_TITLE = `${pkg.productName} v${pkg.version}`;
+app.setName(pkg.productName);
 
 // 兼容受限环境（企业管控/虚拟化）：本应用仅加载本地页面，关闭 Chromium 多进程沙盒不影响安全
 app.commandLine.appendSwitch('no-sandbox');
@@ -42,7 +44,7 @@ if (!gotTheLock) {
       height: 840,
       minWidth: 820,
       minHeight: 620,
-      title: '文章抓取排版工具',
+      title: APP_TITLE,
       backgroundColor: '#FAFAF9',
       autoHideMenuBar: true,
       webPreferences: {

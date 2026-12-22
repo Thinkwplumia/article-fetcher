@@ -29,6 +29,20 @@
 
   header { margin-bottom: 28px; }
   header h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.2px; }
+  .ver-badge {
+    display: none;
+    vertical-align: 3px;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--accent-dark);
+    background: rgba(0, 184, 148, 0.08);
+    border: 1px solid rgba(0, 184, 148, 0.4);
+    border-radius: 999px;
+    padding: 2px 10px;
+    margin-left: 10px;
+    white-space: nowrap;
+  }
   header p { margin-top: 8px; font-size: 13.5px; color: var(--ink2); }
 
   .card {
@@ -149,7 +163,7 @@
   </div>
 
   <header>
-    <h1>文章抓取排版工具</h1>
+    <h1>文章抓取排版工具<span class="ver-badge" id="verBadge"></span></h1>
     <p>提取资讯文章标题、正文、图片，按要求排版，可一键复制粘贴至后台编辑器。支持从混合文本中自动识别链接。</p>
   </header>
 
@@ -533,6 +547,12 @@ https://www.example.com/html/share/news/1107087?source=app&sign=xxxx"></textarea
   });
 
   refreshDetect();
+  // 界面标题旁显示版本号（桌面应用从 preload 读取 package.json；浏览器模式不显示）
+  if (window.api && window.api.appVersion) {
+    var verBadge = document.getElementById('verBadge');
+    verBadge.textContent = 'v' + window.api.appVersion;
+    verBadge.style.display = 'inline-block';
+  }
   if (!desktop) document.getElementById('browserGuide').className = 'show';
 })();
 </script>
