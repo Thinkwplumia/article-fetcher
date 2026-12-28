@@ -41,13 +41,15 @@ jobs:
       # GH_TOKEN 供 electron-builder 解析仓库信息（macOS 构建必需）；
       # --publish never 关闭其自动发布，产物统一由下方步骤上传。
       # macOS 用 --dir 仅出 .app（签名后再手动压 zip），避免 electron-builder 产出未签名的 zip
-      - name: Build
-        run: |
-          if [ "$RUNNER_OS" = "macOS" ]; then
-            npx electron-builder --mac --dir --publish never
-          else
-            npx electron-builder --win --publish never
-          fi
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        run: npx electron-builder --mac --dir --publish never
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        run: npx electron-builder --win --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
