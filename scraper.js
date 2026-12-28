@@ -31,9 +31,10 @@ const UA =
 
 /* ==================== 链接识别与归一化 ==================== */
 
-// 匹配 /n/{id}、/html/share/news/{id} 与 /html/share/news?…&news_id={id}（协议与子域均可省略；查询式整段 query 捕获为第 3 组，路径式 query 为第 4 组）
+// 匹配 /n/{id}、/html/share/news/{id} 与 /html/share/news?…&news_id={id}（协议与子域均可省略；查询式整段 query 捕获为第 4 组，路径式 query 为第 5 组）
+// 支持双域名：laoyaoba.com 与 ijiwei.com（主站）；第 1 组捕获完整 host，用于保持原域名抓取与展示
 const LINK_RE =
-  /(?:https?:\/\/)?(?:[a-z0-9-]+\.)*laoyaoba\.com\/(?:n\/(\d+)|html\/share\/news\/(\d+)|html\/share\/news\?([^\s"'<>，。；]*))(?:\?([^\s"'<>，。；]*)?)?/gi;
+  /(?:https?:\/\/)?((?:[a-z0-9-]+\.)*(?:laoyaoba|ijiwei)\.com)\/(?:n\/(\d+)|html\/share\/news\/(\d+)|html\/share\/news\?([^\s"'<>，。；]*))(?:\?([^\s"'<>，。；]*)?)?/gi;
 
 /**
  * 从任意混合文本中提取文章链接（忽略标题等非链接文字），并归一化。
@@ -55,20 +56,27 @@ function extractUrls(text) {
   let m;
   while ((m = re.exec(String(text))) !== null) {
     // 查询式分享链接（/html/share/news?…&news_id=123）的 id 在 query 参数中
-    const id = m[1] || m[2] || (m[3] ? ((m[3].match(/[?&]?news_id=(\d+)/) || [])[1] || null) : null);
+    const id = m[2] || m[3] || (m[4] ? ((m[4].match(/[?&]?news_id=(\d+)/) || [])[1] || null) : null);
     if (!id || seen.has(id)) continue;
     seen.add(id);
     // 路径式与查询式分享页均保留原 query 抓取（sign 等参数不可丢失）
-    const isShare = !m[1];
-    const query = m[3] ? '?' + m[3] : (m[4] ? '?' + m[4] : '');
-    const normalized = `https://www.laoyaoba.com/n/${id}`;
+    const isShare = !m[2];
+    const query = m[4] ? '?' + m[4] : (m[5] ? '?' + m[5] : '');
+    // 保持原域名：laoyaoba.com 与 ijiwei.com 为同一 CMS，分享页结构一致；子域统一归一化为 www.
+    const base = wwwBaseFor(m[1]);
+    const normalized = `https://www.${base}/n/${id}`;
     const fetchUrl = isShare
-      ? `https://www.laoyaoba.com/html/share/news/${id}${query}`
-      : `https://www.laoyaoba.com/html/share/news/${id}`;
+      ? `https://www.${base}/html/share/news/${id}${query}`
+      : `https://www.${base}/html/share/news/${id}`;
     const draft = isShare && /[?&]sign=/.test(query);
-    out.push({ id, raw: m[0], normalized, fetchUrl, draft });
+    out.push({ id, raw: m[0], normalized, fetchUrl, draft, base });
   }
   return out;
+}
+
+/** 由匹配到的 host 推导基础域名（laoyaoba.com / ijiwei.com），子域统一归一化为 www. */
+function wwwBaseFor(host) {
+  return /ijiwei\.com/i.test(String(host || '')) ? 'ijiwei.com' : 'laoyaoba.com';
 }
 
 /**
@@ -78,7 +86,7 @@ function extractUrls(text) {
 function normalizeOne(rawUrl) {
   const list = extractUrls(rawUrl);
   if (!list.length) return null;
-  return { id: list[0].id, fetchUrl: list[0].fetchUrl };
+  return { id: list[0].id, fetchUrl: list[0].fetchUrl, normalized: list[0].normalized, base: list[0].base };
 }
 
 /* ==================== HTTP 抓取 ==================== */
@@ -250,7 +258,8 @@ function decodeEntities(s) {
  * - <strong>/<b> 内容包 **…**（与原工具一致，复制时再还原为 <b>）
  * - <br> → \n；其余标签去除；实体解码
  */
-function paraToText(pHtml) {
+function paraToText(pHtml, baseHost) {
+  const wwwBase = `https://www.${wwwBaseFor(baseHost)}`;
   let s = pHtml
     // 先处理超链接（可能嵌套 strong/span）
     .replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (m0, attrs, inner) => {
@@ -260,7 +269,7 @@ function paraToText(pHtml) {
       const text = inner.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() || href;
       if (!href || href.startsWith('#')) return text; // 锚点/空链接 → 纯文字
       if (/^\/\//.test(href)) href = 'https:' + href;
-      else if (/^\//.test(href)) href = 'https://www.laoyaoba.com' + href;
+      else if (/^\//.test(href)) href = wwwBase + href;
       else if (!/^(https?:|mailto:|tel:)/i.test(href)) return text; // 异常协议 → 纯文字
       return `[${text}](${href})`;
     })
@@ -274,17 +283,17 @@ function paraToText(pHtml) {
 }
 
 /** img src 补全与归一化（http→https，与原工具输出一致） */
-function normalizeImgSrc(src) {
+function normalizeImgSrc(src, baseHost) {
   if (!src) return null;
   let s = String(src).trim();
   if (!s || s.startsWith('data:')) return null;
   // 过滤图标/头像/隐藏分享图等非正文图
   if (/view-icon|avatar|\/static\/share\/image\/tupian\.jpg/i.test(s)) return null;
   if (s.startsWith('//')) s = 'https:' + s;
-  else if (s.startsWith('/')) s = 'https://www.laoyaoba.com' + s;
+  else if (s.startsWith('/')) s = `https://www.${wwwBaseFor(baseHost)}` + s;
   s = s.replace(/^http:\/\//i, 'https://');
-  // 仅保留站内图片域名
-  if (!/^https:\/\/(s\.laoyaoba\.com|www\.laoyaoba\.com|static\.ijiwei\.com)\//i.test(s)) return null;
+  // 仅保留站内图片域名（两主域及其子域）
+  if (!/^https:\/\/(?:[a-z0-9-]+\.)*(?:laoyaoba|ijiwei)\.com\//i.test(s)) return null;
   return s;
 }
 
@@ -302,12 +311,12 @@ function isHiddenImg(imgTag) {
 }
 
 /** 提取标题：优先 <p class="title">，退回 og:title，再退回 <title> */
-function extractTitle(html) {
+function extractTitle(html, baseHost) {
   let m =
     html.match(/<p[^>]*class\s*=\s*(['"])title\1[^>]*>([\s\S]*?)<\/p>/i) ||
     html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
   if (m) {
-    const t = decodeEntities(paraToText(m[2] !== undefined ? m[2] : m[1])).trim();
+    const t = decodeEntities(paraToText(m[2] !== undefined ? m[2] : m[1], baseHost)).trim();
     if (t) return t;
   }
   m = html.match(/<meta[^>]*property=['"]og:title['"][^>]*content=['"]([^'"]*)['"]/i) ||
@@ -326,16 +335,16 @@ function extractTitle(html) {
  * - 仅当字段以「来源：」开头时视为转载来源（「作者：」等不算）；
  * - 无该字段或前缀不符时返回 ''（原创/未标注）。
  */
-function extractSource(html) {
+function extractSource(html, baseHost) {
   const m = html.match(/<div[^>]*class\s*=\s*(['"])[^'"]*\bzebian\b[^'"]*\1[^>]*>([\s\S]*?)<\/div>/i);
   if (!m) return '';
-  const text = decodeEntities(paraToText(m[2])).replace(/\s+/g, ' ').trim();
+  const text = decodeEntities(paraToText(m[2], baseHost)).replace(/\s+/g, ' ').trim();
   const sm = text.match(/^(?:来源|來源)\s*[：:]\s*(.+)$/);
   return sm ? sm[1].trim() : '';
 }
 
 /** 提取正文（div#zw → 表格保留行列结构，其余逐 <p>/<h1-6> 解析为 text / image 项） */
-function extractBody(html) {
+function extractBody(html, baseHost) {
   const start = html.search(/id\s*=\s*(['"])zw\1/i);
   if (start < 0) return [];
   const openEnd = html.indexOf('>', start);
@@ -360,12 +369,12 @@ function extractBody(html) {
   let last = 0;
   let tm;
   while ((tm = tableRe.exec(body)) !== null) {
-    parseTextSegments(body.slice(last, tm.index), content);
-    const tbl = parseTable(tm[0]);
+    parseTextSegments(body.slice(last, tm.index), content, baseHost);
+    const tbl = parseTable(tm[0], baseHost);
     if (tbl) content.push(tbl);
     last = tm.index + tm[0].length;
   }
-  parseTextSegments(body.slice(last), content);
+  parseTextSegments(body.slice(last), content, baseHost);
   return content;
 }
 
@@ -398,7 +407,7 @@ function appendActionQr(text, content) {
  * - 图片被 <strong>/<b> 包裹（如 <strong><img></strong>）时，加粗标记残留为
  *   仅含 ** 的文本项，予以丢弃，避免正文出现裸星号。
  */
-function parseTextSegments(fragment, content) {
+function parseTextSegments(fragment, content, baseHost) {
   // 段落/标题切分：块级元素按出现顺序匹配（img 与表格已在外层处理）
   const blockRe = /<(p|h[1-6])\b([^>]*)>([\s\S]*?)<\/\1>/gi;
 
@@ -409,7 +418,7 @@ function parseTextSegments(fragment, content) {
     let textBuf = '';
     const flush = () => {
       if (textBuf.trim()) {
-        let t = paraToText(textBuf).replace(/\n{2,}/g, '\n').trim();
+        let t = paraToText(textBuf, baseHost).replace(/\n{2,}/g, '\n').trim();
         // 移除编辑署名标记「（校对人/XXX）」「（校对/XXX）」「（校对：XXX）」等（不应随正文发布）
         t = t.replace(/[（(]\s*校对(?:人)?\s*[/／：:][^）)]*[）)]/g, '').replace(/\n{2,}/g, '\n').trim();
         // 整段仅为校对署名（无括号，如「校对：赵月」）也移除
@@ -435,7 +444,7 @@ function parseTextSegments(fragment, content) {
       if (/^<img\b/i.test(part)) {
         flush();
         if (!isHiddenImg(part)) {
-          const src = normalizeImgSrc(getImgSrc(part));
+          const src = normalizeImgSrc(getImgSrc(part), baseHost);
           if (src) content.push({ type: 'image', imageUrl: src });
         }
       } else {
@@ -462,7 +471,7 @@ function parseTextSegments(fragment, content) {
 }
 
 /** 解析 <table> 为 {type:'table', rows:[[{text,th,span},...],...]}（保留表头与合并单元格属性） */
-function parseTable(tableHtml) {
+function parseTable(tableHtml, baseHost) {
   const rows = [];
   const trRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
   let trm;
@@ -478,7 +487,7 @@ function parseTable(tableHtml) {
       if (cs && cs[1] !== '1') span.push(`colspan="${cs[1]}"`);
       if (rs && rs[1] !== '1') span.push(`rowspan="${rs[1]}"`);
       // 单元格内部（可能含 <p>/<br>/<a>/<strong>）：链接保留为 [T](X)，换行折叠为空格
-      const text = paraToText(cm[3]).replace(/\n+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+      const text = paraToText(cm[3], baseHost).replace(/\n+/g, ' ').replace(/\s{2,}/g, ' ').trim();
       cells.push({ text, th: /^th$/i.test(cm[1]), span: span.join(' ') });
     }
     if (cells.length && cells.some((c) => c.text)) rows.push(cells);
@@ -624,7 +633,8 @@ async function fetchArticle(rawUrlOrId) {
     id = n.id;
     fetchUrl = n.fetchUrl;
   }
-  const normalizedUrl = `https://www.laoyaoba.com/n/${id}`;
+  const base = wwwBaseFor(fetchUrl);
+  const normalizedUrl = `https://www.${base}/n/${id}`;
   try {
     let html = await fetchPage(fetchUrl);
     // 未发布文章的预览页需 sign；若首抓失败且当前无 query，尝试无参再试（反之亦然）
@@ -634,16 +644,16 @@ async function fetchArticle(rawUrlOrId) {
       if (retry && /id\s*=\s*(['"])zw\1/i.test(retry)) html = retry;
     }
     if (!html || html.length < 500) throw new Error('页面内容为空');
-    const title = extractTitle(html);
+    const title = extractTitle(html, base);
     if (!title) throw new Error('未找到文章标题（文章可能已被删除或不存在）');
-    const content = extractBody(html);
+    const content = extractBody(html, base);
     if (!content.length) {
       if (/该页面不存在/.test(html)) {
         throw new Error('文章不存在或未发布：预览链接需包含完整 sign 参数');
       }
       throw new Error('未解析到正文内容');
     }
-    const source = extractSource(html);
+    const source = extractSource(html, base);
     // 外币金额换算：为美元/日元/泰铢等金额追加「（约合XXX元人民币）」（汇率获取失败不影响抓取）
     try {
       const rates = await getRates();

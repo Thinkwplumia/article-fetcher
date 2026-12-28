@@ -25,9 +25,7 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            args: --mac
           - os: windows-latest
-            args: --win
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -41,11 +39,30 @@ jobs:
         run: npm install
 
       # GH_TOKEN 供 electron-builder 解析仓库信息（macOS 构建必需）；
-      # --publish never 关闭其自动发布，产物统一由下方步骤上传
+      # --publish never 关闭其自动发布，产物统一由下方步骤上传。
+      # macOS 用 --dir 仅出 .app（签名后再手动压 zip），避免 electron-builder 产出未签名的 zip
       - name: Build
-        run: npx electron-builder ${{ matrix.args }} --publish never
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            npx electron-builder --mac --dir --publish never
+          else
+            npx electron-builder --win --publish never
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # macOS：CI 无签名证书时 electron-builder 会跳过签名，导致下载后提示「已损坏」。
+      # 改为 --dir 产物 + ad-hoc 深度签名 + ditto 压 zip（保留符号链接）。
+      - name: Codesign macOS app (ad-hoc)
+        if: runner.os == 'macOS'
+        run: |
+          APP_PATH=$(ls -d dist/mac-arm64/*.app dist/mac/*.app 2>/dev/null | head -1)
+          codesign --force --deep --sign - "$APP_PATH"
+          codesign --verify --deep --strict "$APP_PATH"
+          VERSION=$(node -p "require('./package.json').version")
+          cd dist
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "article-fetcher-v${VERSION}-Mac-arm64.zip"
+          ls -la *.zip
 
       - name: Upload artifacts to release
         uses: softprops/action-gh-release@v2
